@@ -62,7 +62,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <body>
 <section class="band hero"><div class="wrap">
   <h1>Cheapest place on Aave to borrow USDT and USDC</h1>
-  <p class="sub">Variable borrow rates across Aave V3 markets, against Bitcoin collateral. Only markets with at least $400M available to borrow are shown.</p>
+  <p class="sub">Variable borrow rates across Aave V3 markets, against Bitcoin collateral. Only markets with at least $100M available to borrow are shown.</p>
   <div class="quotes" id="quotes"></div>
   <p class="meta"><span id="live" aria-live="polite"></span> · <span id="stamp"></span> · Made by RR Administração</p>
 </div></section>
@@ -74,7 +74,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       <button id="t-USDT" aria-pressed="true">USDT</button><button id="t-USDC" aria-pressed="false">USDC</button>
     </div>
     <label>Min. available
-      <select id="minliq"><option value="400000000" selected>$400M</option><option value="500000000">$500M</option><option value="1000000000">$1B</option></select>
+      <select id="minliq"><option value="100000000" selected>$100M</option><option value="400000000">$400M</option><option value="1000000000">$1B</option></select>
     </label>
     <label><input type="checkbox" id="wbtc"> Accepts WBTC only</label>
   </div>
@@ -97,7 +97,7 @@ const NAMES={Ethereum:'Ethereum Core',EthereumLido:'Ethereum Prime',EthereumEthe
 const nm=m=>NAMES[m]||m;
 const usd=v=>v>=1e9?'$'+(v/1e9).toFixed(2)+'B':v>=1e6?'$'+(v/1e6).toFixed(1)+'M':v>=1e3?'$'+Math.round(v/1e3)+'K':'$'+Math.round(v);
 let btcBy={};const index=()=>{btcBy={};for(const b of D.btc)(btcBy[b.m]=btcBy[b.m]||[]).push(b)};index();
-const MIN=4e8;
+const MIN=1e8;
 const wbtc=m=>(btcBy[m]||[]).find(b=>b.s==='WBTC');
 let tok='USDT';
 try{const s=localStorage.getItem('aave-tok');if(s==='USDT'||s==='USDC')tok=s}catch(e){}
@@ -107,7 +107,7 @@ function quotes(){
   el.innerHTML=['USDT','USDC'].map(t=>{
     const deep=D.stab.filter(r=>r.t===t&&r.liq>=MIN).sort((a,b)=>a.b-b.b);
     const best=deep[0], bw=deep.find(r=>wbtc(r.m));
-    if(!best)return `<div class="q"><div class="k">Cheapest ${t} borrow</div><div class="w" style="margin-top:10px">No market has $400M+ of ${t} available right now.</div></div>`;
+    if(!best)return `<div class="q"><div class="k">Cheapest ${t} borrow</div><div class="w" style="margin-top:10px">No market has $100M+ of ${t} available right now.</div></div>`;
     const w=wbtc(best.m);
     return `<div class="q"><div class="k">Cheapest ${t} borrow</div><div class="num">${best.b.toFixed(2)}%</div>
       <div class="w"><strong>${esc(nm(best.m))}</strong> · ${usd(best.liq)} available</div>
