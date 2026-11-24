@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aave borrow rates — live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a trading desk rate sheet — terse, numeric, nothing decorative
+   IDEA: the morning rate card a desk pins up: best quote large, the full board below
+   PICTURE: ranked bars of borrow APY per market, best rate in the mint field
+   COLOUR and TYPE: black/white with one mint field; Space Grotesk numbers, Inter text
+   LAYOUT: mint hero with the two best quotes, then filters, bar board, BTC collateral table */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0d0c);--ink:light-dark(#0b0d0c,#f2f4f3);--mute:light-dark(#5b625f,#9aa39f);--line:light-dark(#e3e6e4,#232826);--mint:light-dark(#b8f5d0,#1f4d34);--mintink:light-dark(#0b0d0c,#b8f5d0);--bar:light-dark(#0b0d0c,#e8ecea);--warn:light-dark(#9a5b00,#ffb84d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:700}
+h2{font-size:24px;margin:0 0 14px}
+.hero{background:var(--mint);color:var(--mintink)}
+.sub{margin:0;max-width:62ch}
+.quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin-top:28px}
+.q{background:var(--bg);color:var(--ink);border-radius:14px;padding:22px}
+.q .k{font-size:14px;color:var(--mute)}
+.q .num{font-size:clamp(44px,7vw,72px);font-weight:700;line-height:1;margin:6px 0}
+.q .w{font-size:15px}
+.meta{font-size:13px;margin-top:18px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:20px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;background:none;color:var(--ink);border:0;padding:0 16px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #2bb673;outline-offset:2px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2bb673;margin-right:6px;vertical-align:1px}.dot.off{background:var(--warn)}
+@media(prefers-reduced-motion:no-preference){.dot.pulse{animation:p 1s ease-out}@keyframes p{0%{box-shadow:0 0 0 0 #2bb673aa}100%{box-shadow:0 0 0 8px #2bb67300}}}
+label{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
+select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input[type=checkbox]{width:20px;height:20px;accent-color:#2bb673}
+.board{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 64px;gap:12px;align-items:center;font-size:15px}
+.row .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .n small{color:var(--mute)}
+.track{height:22px;background:var(--line);border-radius:4px;position:relative}
+.fill{height:100%;background:var(--bar);border-radius:4px}
+.row.best .fill{background:#2bb673}
+.row .v{text-align:right;font-family:"Space Grotesk",sans-serif;font-weight:700;white-space:nowrap}
+.row .x{grid-column:2/4;font-size:13px;color:var(--mute);margin-top:-4px}
+.empty{color:var(--mute);padding:16px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td.r,th.r{text-align:right;white-space:nowrap}
+.foot{font-size:13px;color:var(--mute)}
+.foot a{color:inherit}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 60px}.row .track{grid-column:1/3;grid-row:2}.row .x{grid-column:1/3;margin-top:0}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band hero"><div class="wrap">
+  <h1>Cheapest place on Aave to borrow USDT and USDC</h1>
+  <p class="sub">Variable borrow rates across Aave V3 markets, against Bitcoin collateral. Only markets with at least $400M available to borrow are shown.</p>
+  <div class="quotes" id="quotes"></div>
+  <p class="meta"><span id="live" aria-live="polite"></span> · <span id="stamp"></span> · Made by RR Administração</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2 id="board-title">All markets, cheapest first</h2>
+  <div class="ctl">
+    <div class="seg" role="group" aria-label="Token">
+      <button id="t-USDT" aria-pressed="true">USDT</button><button id="t-USDC" aria-pressed="false">USDC</button>
+    </div>
+    <label>Min. available
+      <select id="minliq"><option value="400000000" selected>$400M</option><option value="500000000">$500M</option><option value="1000000000">$1B</option></select>
+    </label>
+    <label><input type="checkbox" id="wbtc"> Accepts WBTC only</label>
+  </div>
+  <div class="board" id="board"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2 id="btc-title">Bitcoin collateral in these markets</h2>
+  <table class="stack" id="btc"><thead><tr><th>Market</th><th>BTC tokens accepted</th><th class="r">WBTC max LTV</th><th class="r">WBTC liq. threshold</th></tr></thead><tbody></tbody></table>
+  <p class="foot" style="margin-top:22px"><strong style="color:var(--ink)">Made by RR Administração.</strong> Source: Aave's public API (api.v3.aave.com), Aave V3 markets only. Aave V4 markets (Aave Pro, Avalanche V4, Arc) and Aptos aren't included. Markets that are frozen, paused or have borrowing turned off are left out. Rates are variable and change every block. Refreshed every 12 seconds (one Ethereum block) while this page is open. <a href="https://app.aave.com/markets/">Open Aave</a></p>
+</div></section>
+
+<script type="application/json" id="data">{"at":"2026-11-24T14:38:03.309Z","stab":[{"m":"Ethereum","c":"Ethereum","t":"USDC","s":"USDC","b":3.89,"sp":2.71,"liq":912830154},{"m":"Ethereum","c":"Ethereum","t":"USDT","s":"USDT","b":4.08,"sp":3.05,"liq":473909747},{"m":"EthereumEtherFi","c":"Ethereum","t":"USDC","s":"USDC","b":1.7,"sp":0.42,"liq":6300},{"m":"EthereumLido","c":"Ethereum","t":"USDC","s":"USDC","b":4.08,"sp":2.44,"liq":1500274},{"m":"EthereumHorizon","c":"Ethereum","t":"USDC","s":"USDC","b":6.22,"sp":4.52,"liq":541837},{"m":"Arbitrum","c":"Arbitrum","t":"USDC","s":"USDC","b":5.99,"sp":4.99,"liq":10894770},{"m":"Arbitrum","c":"Arbitrum","t":"USDT","s":"USD₮0","b":8.44,"sp":7.06,"liq":2716442},{"m":"Avalanche","c":"Avalanche","t":"USDC","s":"USDC","b":4.6,"sp":3.63,"liq":7329295},{"m":"Avalanche","c":"Avalanche","t":"USDT","s":"USDt","b":4.31,"sp":3.15,"liq":4229175},{"m":"Base","c":"Base","t":"USDC","s":"USDC","b":5.67,"sp":4.7,"liq":13447807},{"m":"BNB","c":"BSC","t":"USDC","s":"USDC","b":4.4,"sp":3.39,"liq":1696719},{"m":"BNB","c":"BSC","t":"USDT","s":"USDT","b":3.6,"sp":2.27,"liq":19328997},{"m":"Celo","c":"Celo","t":"USDC","s":"USDC","b":1.32,"sp":0.35,"liq":62150},{"m":"Celo","c":"Celo","t":"USDT","s":"USD₮","b":1.19,"sp":0.25,"liq":1194831},{"m":"Gnosis","c":"Gnosis","t":"USDC","s":"USDC.e","b":3.88,"sp":2.64,"liq":456271},{"m":"Linea","c":"Linea","t":"USDC","s":"USDC","b":6.78,"sp":5.59,"liq":87389},{"m":"Linea","c":"Linea","t":"USDT","s":"USDT","b":6.57,"sp":5.4,"liq":31247},{"m":"Optimism","c":"Optimism","t":"USDC","s":"USDC","b":3.88,"sp":2.9,"liq":1694840},{"m":"Optimism","c":"Optimism","t":"USDT","s":"USDT","b":4.48,"sp":3.52,"liq":424860},{"m":"Polygon","c":"Polygon","t":"USDC","s":"USDC","b":6.62,"sp":3.34,"liq":8928979},{"m":"Polygon","c":"Polygon","t":"USDT","s":"USDT0","b":7.15,"sp":3.64,"liq":8949936},{"m":"Plasma","c":"Plasma","t":"USDT","s":"USDT0","b":4.29,"sp":3.48,"liq":61905690},{"m":"Ink","c":"Ink","t":"USDC","s":"USDC","b":6.5,"sp":3.78,"liq":25412373},{"m":"Mantle","c":"Mantle","t":"USDC","s":"USDC","b":4.02,"sp":3.19,"liq":29961},{"m":"Mantle","c":"Mantle","t":"USDT","s":"USDT0","b":4.18,"sp":3.36,"liq":3199569},{"m":"XLayer","c":"X Layer","t":"USDC","s":"USDC","b":4.5,"sp":3.55,"liq":1430624},{"m":"XLayer","c":"X Layer","t":"USDT","s":"USD₮0","b":3.45,"sp":1.92,"liq":34502473},{"m":"Monad","c":"Monad","t":"USDC","s":"USDC","b":6.11,"sp":5.05,"liq":6537929},{"m":"Monad","c":"Monad","t":"USDT","s":"USDT0","b":4.79,"sp":3.62,"liq":7595490}],"btc":[{"m":"Ethereum","s":"BTC.b","ltv":73,"lt":78},{"m":"Ethereum","s":"LBTC","ltv":70,"lt":75},{"m":"Ethereum","s":"WBTC","ltv":81,"lt":85},{"m":"Ethereum","s":"cbBTC","ltv":81,"lt":85},{"m":"Ethereum","s":"cirBTC","ltv":73,"lt":78},{"m":"Ethereum","s":"eBTC","ltv":67,"lt":72},{"m":"Arbitrum","s":"WBTC","ltv":78,"lt":82},{"m":"Avalanche","s":"BTC.b","ltv":70,"lt":75},{"m":"Base","s":"cbBTC","ltv":81,"lt":84},{"m":"BNB","s":"BTCB","ltv":70,"lt":75},{"m":"Linea","s":"WBTC","ltv":73,"lt":78},{"m":"Optimism","s":"WBTC","ltv":73,"lt":78},{"m":"Polygon","s":"WBTC","ltv":73,"lt":78},{"m":"Ink","s":"kBTC","ltv":85,"lt":87},{"m":"MegaETH","s":"BTC.b","ltv":68,"lt":73},{"m":"XLayer","s":"xBTC","ltv":70,"lt":75},{"m":"Monad","s":"cbBTC","ltv":73,"lt":78}]}</script>
+
+<script>
+{
+let D=JSON.parse(document.getElementById('data').textContent);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NAMES={Ethereum:'Ethereum Core',EthereumLido:'Ethereum Prime',EthereumEtherFi:'Ethereum EtherFi',EthereumHorizon:'Aave Horizon',BNB:'BNB Chain',XLayer:'X Layer',Optimism:'OP'};
+const nm=m=>NAMES[m]||m;
+const usd=v=>v>=1e9?'$'+(v/1e9).toFixed(2)+'B':v>=1e6?'$'+(v/1e6).toFixed(1)+'M':v>=1e3?'$'+Math.round(v/1e3)+'K':'$'+Math.round(v);
+let btcBy={};const index=()=>{btcBy={};for(const b of D.btc)(btcBy[b.m]=btcBy[b.m]||[]).push(b)};index();
+const MIN=4e8;
+const wbtc=m=>(btcBy[m]||[]).find(b=>b.s==='WBTC');
+let tok='USDT';
+try{const s=localStorage.getItem('aave-tok');if(s==='USDT'||s==='USDC')tok=s}catch(e){}
+
+function quotes(){
+  const el=document.getElementById('quotes');
+  el.innerHTML=['USDT','USDC'].map(t=>{
+    const deep=D.stab.filter(r=>r.t===t&&r.liq>=MIN).sort((a,b)=>a.b-b.b);
+    const best=deep[0], bw=deep.find(r=>wbtc(r.m));
+    if(!best)return `<div class="q"><div class="k">Cheapest ${t} borrow</div><div class="w" style="margin-top:10px">No market has $400M+ of ${t} available right now.</div></div>`;
+    const w=wbtc(best.m);
+    return `<div class="q"><div class="k">Cheapest ${t} borrow</div><div class="num">${best.b.toFixed(2)}%</div>
+      <div class="w"><strong>${esc(nm(best.m))}</strong> · ${usd(best.liq)} available</div>
+      <div class="w" style="color:var(--mute);margin-top:6px">${w?'Accepts WBTC (max LTV '+w.ltv+'%)':'No WBTC here'+(bw?' — cheapest with WBTC: '+esc(nm(bw.m))+' at '+bw.b.toFixed(2)+'%':'')}</div></div>`;
+  }).join('');
+  const d=new Date(D.at);
+  document.getElementById('stamp').textContent='Rates as of '+d.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+}
+
+function board(){
+  for(const t of ['USDT','USDC'])document.getElementById('t-'+t).setAttribute('aria-pressed',t===tok);
+  const min=+document.getElementById('minliq').value, ow=document.getElementById('wbtc').checked;
+  const rows=D.stab.filter(r=>r.t===tok&&r.liq>=min&&(!ow||wbtc(r.m))).sort((a,b)=>a.b-b.b);
+  const max=Math.max(...rows.map(r=>r.b),1);
+  const el=document.getElementById('board');
+  if(!rows.length){el.innerHTML='<div class="empty">No market has this much available right now.</div>';return}
+  el.innerHTML=rows.map((r,i)=>{const w=wbtc(r.m),b=btcBy[r.m]||[];
+    return `<div class="row${i===0?' best':''}"><div class="n">${esc(nm(r.m))} <small>${esc(r.s)}</small></div>
+    <div class="track"><div class="fill" style="width:${(r.b/max*100).toFixed(1)}%"></div></div><div class="v">${r.b.toFixed(2)}%</div>
+    <div class="x">${usd(r.liq)} available · supply ${r.sp.toFixed(2)}% · ${w?'WBTC LTV '+w.ltv+'%':b.length?'BTC: '+b.map(x=>esc(x.s)).join(', '):'<span style="color:var(--warn)">no BTC collateral</span>'}</div></div>`}).join('');
+}
+
+function btcTable(){
+  const big=new Set(D.stab.filter(r=>r.liq>=MIN).map(r=>r.m));
+  const mk=[...new Set(D.btc.map(b=>b.m))].filter(m=>big.has(m)).sort((a,b)=>(wbtc(b)?1:0)-(wbtc(a)?1:0)||(wbtc(b)?.ltv||0)-(wbtc(a)?.ltv||0));
+  document.querySelector('#btc tbody').innerHTML=mk.map(m=>{const w=wbtc(m);
+    return `<tr><td>${esc(nm(m))}</td><td>${btcBy[m].map(b=>esc(b.s)+' ('+b.ltv+'%)').join(', ')}</td><td class="r">${w?w.ltv+'%':'—'}</td><td class="r">${w?w.lt+'%':'—'}</td></tr>`}).join('');
+}
+
+for(const t of ['USDT','USDC'])document.getElementById('t-'+t).addEventListener('click',()=>{tok=t;try{localStorage.setItem('aave-tok',t)}catch(e){}board()});
+document.getElementById('minliq').addEventListener('change',board);
+document.getElementById('wbtc').addEventListener('change',board);
+quotes();board();btcTable();
+
+const IDS=[1,42161,43114,8453,56,42220,100,59144,1088,10,137,534352,1868,146,324,9745,57073,5000,4326,196,143];
+const Q=`query($ids:[ChainId!]!){ markets(request:{chainIds:$ids}){ name chain{name} reserves{ underlyingToken{symbol} isFrozen isPaused supplyInfo{ apy{value} canBeCollateral maxLTV{value} liquidationThreshold{value} } borrowInfo{ apy{value} borrowingState availableLiquidity{usd} } } } }`;
+const live=document.getElementById('live');let lastOk=0,fails=0,busy=false;
+async function pull(){
+  if(busy||document.hidden)return;busy=true;
+  try{
+    const r=await fetch('https://api.v3.aave.com/graphql',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:Q,variables:{ids:IDS}})});
+    const j=await r.json();if(!j.data)throw new Error('no data');
+    const stab=[],btc=[];
+    for(const m of j.data.markets)for(const rs of m.reserves){const s=rs.underlyingToken.symbol,mm=m.name.replace('AaveV3','');
+      if(/^(usdt|usdc|usd₮0|usdt0|usd₮|usdc\.e)$/i.test(s)&&rs.borrowInfo&&rs.borrowInfo.borrowingState==='ENABLED'&&!rs.isFrozen&&!rs.isPaused)stab.push({m:mm,c:m.chain.name,t:/usdt|usd₮/i.test(s)?'USDT':'USDC',s,b:+(+rs.borrowInfo.apy.value*100).toFixed(2),sp:+(+rs.supplyInfo.apy.value*100).toFixed(2),liq:Math.round(+rs.borrowInfo.availableLiquidity.usd)});
+      if(/btc/i.test(s)&&rs.supplyInfo.canBeCollateral&&!rs.isFrozen&&!rs.isPaused&&+rs.supplyInfo.maxLTV.value>0)btc.push({m:mm,s,ltv:+(+rs.supplyInfo.maxLTV.value*100).toFixed(1),lt:+(+rs.supplyInfo.liquidationThreshold.value*100).toFixed(1)});}
+    if(!stab.length)throw new Error('empty');
+    D={at:new Date().toISOString(),stab,btc};index();quotes();board();btcTable();lastOk=Date.now();fails=0;
+    const d=live.querySelector('.dot');if(d){d.classList.remove('pulse');void d.offsetWidth;d.classList.add('pulse')}
+  }catch(e){fails++}finally{busy=false;tick()}
+}
+function tick(){
+  if(!lastOk){live.innerHTML='<span class="dot off"></span>'+(fails?'Can\'t reach Aave — showing saved rates':'Connecting…');return}
+  const s=Math.round((Date.now()-lastOk)/1000);
+  live.innerHTML='<span class="dot'+(fails?' off':'')+'"></span>'+(fails?'Connection lost, retrying — ':'Live — ')+'updated '+(s<2?'just now':s+'s ago');
+}
+pull();setInterval(pull,12000);setInterval(tick,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+}
+</script>
+</body>
+</html>
